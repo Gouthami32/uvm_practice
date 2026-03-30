@@ -1,0 +1,52 @@
+class fa_scoreboard extends uvm_component;
+
+  `uvm_component_utils(fa_scoreboard)
+
+  uvm_analysis_imp #(fa_txn, fa_scoreboard) imp;
+
+  int pass_count = 0;
+  int fail_count = 0;
+
+  function new(string name, uvm_component parent);
+    super.new(name,parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    imp = new("imp", this);
+  endfunction
+
+
+  // ⭐ MAIN CHECK LOGIC
+  function void write(fa_txn t);
+
+    bit exp_sum, exp_cout;
+
+    exp_sum  = t.a ^ t.b ^ t.cin;
+    exp_cout = (t.a & t.b) | (t.b & t.cin) | (t.a & t.cin);
+
+    if((t.sum == exp_sum) && (t.cout == exp_cout)) begin
+      pass_count++;
+      `uvm_info("SCB",
+        $sformatf("PASS: a=%0d b=%0d cin=%0d | sum=%0d cout=%0d",
+        t.a, t.b, t.cin, t.sum, t.cout),
+        UVM_LOW)
+    end
+    else begin
+      fail_count++;
+      `uvm_error("SCB",
+        $sformatf("FAIL: a=%0d b=%0d cin=%0d | sum=%0d cout=%0d",
+        t.a, t.b, t.cin, t.sum, t.cout))
+    end
+
+  endfunction
+
+
+  function void report_phase(uvm_phase phase);
+
+    `uvm_info("RESULT",
+      $sformatf("PASS=%0d FAIL=%0d", pass_count, fail_count),
+      UVM_LOW)
+
+  endfunction
+
+endclass
