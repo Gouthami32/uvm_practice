@@ -52,14 +52,14 @@ class fa_monitor extends uvm_component;
 
   fa_txn t;
 
-  // 🔥 Covergroup
+  // Covergroup
   covergroup cg;
 
     coverpoint t.a;
     coverpoint t.b;
     coverpoint t.cin;
 
-    // 🔥 Cross coverage
+    //Cross coverage
     cross t.a, t.b, t.cin;
 
   endgroup
@@ -74,7 +74,7 @@ class fa_monitor extends uvm_component;
   function void write(fa_txn tr);
 
     t = tr;
-    cg.sample();   // ⭐ MOST IMPORTANT LINE
+    cg.sample();   
 
   endfunction
 
@@ -110,7 +110,7 @@ class fa_test extends uvm_test;
 
     phase.raise_objection(this);
 
-    // 🔥 All combinations (100% coverage)
+    // All combinations (100% coverage)
     for(int i=0;i<8;i++) begin
       {vif.a, vif.b, vif.cin} = i;
       #10;
