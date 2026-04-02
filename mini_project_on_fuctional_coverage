@@ -1,0 +1,150 @@
+interface fa_if;
+  logic a, b, cin;
+  logic sum, cout;
+endinterface
+class fa_txn extends uvm_sequence_item;
+
+  rand bit a, b, cin;
+  bit sum, cout;
+
+  `uvm_object_utils(fa_txn)
+
+  function new(string name="fa_txn");
+    super.new(name);
+  endfunction
+
+endclass
+class fa_monitor extends uvm_component;
+
+  `uvm_component_utils(fa_monitor)
+
+  virtual fa_if vif;
+  uvm_analysis_port #(fa_txn) ap;
+
+  function void build_phase(uvm_phase phase);
+    ap = new("ap", this);
+
+    if(!uvm_config_db#(virtual fa_if)::get(this,"","vif",vif))
+      `uvm_fatal("NOVIF","No interface")
+  endfunction
+
+  task run_phase(uvm_phase phase);
+
+    fa_txn t;
+
+    forever begin
+      #10;
+
+      t = new();
+      t.a = vif.a;
+      t.b = vif.b;
+      t.cin = vif.cin;
+      t.sum = vif.sum;
+      t.cout = vif.cout;
+
+      ap.write(t);   // send to coverage
+    end
+
+  endtask
+  class fa_coverage extends uvm_subscriber #(fa_txn);
+
+  `uvm_component_utils(fa_coverage)
+
+  fa_txn t;
+
+  // 🔥 Covergroup
+  covergroup cg;
+
+    coverpoint t.a;
+    coverpoint t.b;
+    coverpoint t.cin;
+
+    // 🔥 Cross coverage
+    cross t.a, t.b, t.cin;
+
+  endgroup
+
+
+  function new(string name, uvm_component parent);
+    super.new(name,parent);
+    cg = new();
+  endfunction
+
+
+  function void write(fa_txn tr);
+
+    t = tr;
+    cg.sample();   // ⭐ MOST IMPORTANT LINE
+
+  endfunction
+
+endclass
+class fa_test extends uvm_test;
+
+  `uvm_component_utils(fa_test)
+
+  fa_monitor mon;
+  fa_coverage cov;
+
+  virtual fa_if vif;
+
+  function void build_phase(uvm_phase phase);
+
+    mon = fa_monitor::type_id::create("mon", this);
+    cov = fa_coverage::type_id::create("cov", this);
+
+    if(!uvm_config_db#(virtual fa_if)::get(this,"","vif",vif))
+      `uvm_fatal("NOVIF","No interface")
+
+    uvm_config_db#(virtual fa_if)::set(this,"mon","vif",vif);
+
+  endfunction
+
+
+  function void connect_phase(uvm_phase phase);
+    mon.ap.connect(cov.analysis_export);
+  endfunction
+
+
+  task run_phase(uvm_phase phase);
+
+    phase.raise_objection(this);
+
+    // 🔥 All combinations (100% coverage)
+    for(int i=0;i<8;i++) begin
+      {vif.a, vif.b, vif.cin} = i;
+      #10;
+    end
+
+    phase.drop_objection(this);
+
+  endtask
+
+endclass
+module top;
+
+  import uvm_pkg::*;
+  `include "uvm_macros.svh"
+
+  fa_if vif();
+
+  full_adder dut(
+    .a(vif.a),
+    .b(vif.b),
+    .cin(vif.cin),
+    .sum(vif.sum),
+    .cout(vif.cout)
+  );
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars;
+
+    uvm_config_db#(virtual fa_if)::set(null,"*","vif",vif);
+
+    run_test("fa_test");
+  end
+
+endmodule
+
+endclass
